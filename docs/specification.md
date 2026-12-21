@@ -122,7 +122,7 @@ pattern: (?m)^(?Key<id>\d+)\t(?Source<title>[^\t]*)\t(?Source<body>.*)
 
 未知のフィールドは、ツールが書き出すときに残しません。JSON に足しても、`putback` のあとには消えます。
 
-フィールドは次の2段だけです。`program` は JSON の最初のフィールドです。項目の中には繰り返しません。書き戻しで更新する項目は、JSON 上でそれぞれのオブジェクトのなるべく後に置きます。先頭では `entries` のあとが `used`、`methods` です。項目では `status`、`matchedBy` が最後です。
+フィールドは次の2段だけです。`program` は JSON の最初のフィールドです。項目の中には繰り返しません。書き戻しで更新する項目は、JSON 上でそれぞれのオブジェクトのなるべく後に置きます。先頭では `entries` のあとが `used`、`methods` です。項目では `status`、`matchedBy` が最後です。`excluded` を書くときは、`sourceByteLength` の次で、`status` の前です。
 
 ### 3.0 フォーマットバージョン
 
@@ -135,7 +135,7 @@ pattern: (?m)^(?Key<id>\d+)\t(?Source<title>[^\t]*)\t(?Source<body>.*)
 | 3 | 1.2.0 | `sourceByteStart` と `sourceByteLength`。方式名は `sourceByte`。`previousSource` は無い。書き戻しが更新するのは `used`、`methods`、`status`、`matchedBy`。実行順の先頭は `sourceByte`。このツールは読まない |
 | 4 | 1.3.0 | `bom` の次に `lineEnding`。値は `LF`、`CRLF`、`CR`。`encoding` は `UTF-8`、`UTF-16LE`、`UTF-16BE`。抽出時にファイルの改行コードを1つ決める。書き戻しでは変えない |
 
-JSON の形や、フィールドの意味、配列の並び、番号の数え方を変えるときは、必ず `formatVersion` を 1 増やしてからその形を書き出します。合わせてツールのバージョン番号も上げ、上の表に両方を残します。`formatVersion` を据え置いたまま、既存のファイルの意味が変わる変更をしてはなりません。
+JSON の形や、フィールドの意味、配列の並び、番号の数え方を変えるときは、必ず `formatVersion` を 1 増やしてからその形を書き出します。合わせてツールのバージョン番号も上げ、上の表に両方を残します。`formatVersion` を据え置いたまま、既存のファイルの意味が変わる変更をしてはなりません。項目の `excluded` は、無いときの意味がこれまでの書き戻しと同じ任意項目です。この追加では `formatVersion` を上げません。
 
 このツールは、自分の `formatVersion` と違う JSON を読むとエラーにします。フィールドが無い場合は 0 として扱い、同じくエラーです。
 
@@ -266,6 +266,7 @@ JSON の形や、フィールドの意味、配列の並び、番号の数え方
 | `replacements` | 変更後文字列。外側が番号、内側が `source` と同じ位置。0番が先頭。抽出直後は、その項目の `source` を1行だけ入れた配列 |
 | `sourceByteStart` | 各原文のファイル先頭からのバイト位置。参加しなかった位置は `-1`。抽出時の位置のまま書き戻しでは変えない |
 | `sourceByteLength` | そのバイト長。参加しなかった位置は `0`。書き戻しでは変えない |
+| `excluded` | `true` のとき、その項目は書き戻し対象外。無いとき、null、`false` は対象。文字列や数値など真偽値でない値は JSON の形式エラー。書くのは `true` のときだけで、`sourceByteLength` の次、`status` の前。抽出直後は無い |
 | `status` | `exact`、`revised`、`unmatched`、または抽出直後の `""`。`exact` は、書き戻した枠の文字列がカタログの `source` と同じ。`revised` は、その枠の文字列が `source` と違う。書き込む変更後文字列では分けない。項目の後ろから2番目 |
 | `matchedBy` | その回の書き戻しで使った方式名。書いていなければ `""`。項目の最後のフィールド |
 
@@ -290,7 +291,7 @@ JSON の形や、フィールドの意味、配列の並び、番号の数え方
 
 ## 4. 書き出し
 
-`excerpt` はテキストファイルと正規表現から、新しい JSON を作ります。既存の JSON に入っている変更後文字列は引き継ぎません。変更後文字列を残したまま更新するのは `putback` だけです。
+`excerpt` はテキストファイルと正規表現から、新しい JSON を作ります。既存の JSON に入っている変更後文字列は引き継ぎません。項目の `excluded` も引き継がず、書き出す項目にはこのキーを置きません。変更後文字列を残したまま更新するのは `putback` だけです。
 
 手順は次のとおりです。
 
@@ -298,7 +299,7 @@ JSON の形や、フィールドの意味、配列の並び、番号の数え方
 2. `pattern` をコンパイルし、名前と原文のキャプチャを決める。
 3. ファイルの前から順に、重ならない一致を取る。
 4. 各一致から `key`、`before`、`source`、`after`、`sourceByteStart`、`sourceByteLength` を作る。
-5. `formatVersion` は 4、`program` は `excerptStringPutback`、`toolVersion` は実行中のツールのバージョン、`fileVersion` は `1`、`note` は空文字、`lineEnding` は第1節の規則で決める。各項目の `replacements` は `source` を1行だけ入れた配列、`replacementNames` は `["changed"]`、`status` と `matchedBy` は空文字、`used` は 0 にする。`sourceNames` はパターンの原文名、原文グループが無いときは `[""]` にする。
+5. `formatVersion` は 4、`program` は `excerptStringPutback`、`toolVersion` は実行中のツールのバージョン、`fileVersion` は `1`、`note` は空文字、`lineEnding` は第1節の規則で決める。各項目の `replacements` は `source` を1行だけ入れた配列、`replacementNames` は `["changed"]`、`status` と `matchedBy` は空文字、`excluded` は書かず、`used` は 0 にする。`sourceNames` はパターンの原文名、原文グループが無いときは `[""]` にする。
 6. `methods` は、コマンドで無効にしていない方式を実行順で入れる。
 
 `changed` は、0番の変更後文字列の表示名です。中身は原文の複製で、人が書き換えてから書き戻します。`replacementNames` は対応づけには使いません。原文が空の位置は、変更後文字列も空になります。空の変更後文字列も書き戻し、その位置を空にします。
@@ -314,6 +315,8 @@ JSON の形や、フィールドの意味、配列の並び、番号の数え方
 有効な方式はカタログの `methods` です。`-disable` で外した方式は、その1回だけ使いません。保存する `methods` からは消しません。
 
 対応づけは、有効なものだけを次の順で行います。前の方式が使った項目と、今のファイル側の枠は、後ろの方式では使いません。各方式は、自分の規則で一意に決まるときだけ結びます。
+
+`excluded` が `true` の項目は、どの方式の候補にもしません。ファイル側の枠も取らないので、ほかの項目がその枠を取れます。`key`、`exact`、`context` で数える本数にも入れません。対象外が抜けて残りが1件だけなら、その方式は残った項目を結びます。`align` と `revised` の区間の行にも入れません。テキストへは1バイトも書きません。`-source` でも、選んだ番号の行があっても同じです。`excluded`、`replacements`、`source`、`key`、`before`、`after`、`sourceByteStart`、`sourceByteLength`、`status`、`matchedBy` は変えません。
 
 ### 5.1 `sourceByte`
 
@@ -349,19 +352,19 @@ JSON の形や、フィールドの意味、配列の並び、番号の数え方
 
 `align` を無効にして `revised` だけを有効にすると、杭と杭のあいだ全体が1つの区間になります。その区間の本数が同じなら、上から順に結びます。前の方式を無効にすると区間が広がり、ファイルの広い範囲を順番で結ぶことがあります。文面の変わった枠へ変更後文字列を載せないときは `revised` を無効にします。
 
-更新で増えた一致は、テキストファイル側の原文のまま残します。JSON には自動では追加しません。消えた一致の項目は JSON に残し、`status` を `unmatched`、`matchedBy` を空にします。`source` は更新しません。`replacements` は残します。
+更新で増えた一致は、テキストファイル側の原文のまま残します。JSON には自動では追加しません。消えた一致の項目は JSON に残し、`excluded` が `true` でない項目は `status` を `unmatched`、`matchedBy` を空にします。`source` は更新しません。`replacements` は残します。
 
 カタログの `sourceNames` の並びが、今のパターンの原文名と違うときは警告を出します。`key` 方式は、この警告では無効にしません。`sourceNames` は上書きしません。
 
 ### 5.6 実際に書くとき
 
-番号で書き戻すとき、対応が決まった項目でも、選んだ番号の行が `replacements` に無いときは、テキストファイルは変えません。その項目は `status` が `unmatched`、`matchedBy` が空です。
+番号で書き戻すとき、対応が決まった項目でも、選んだ番号の行が `replacements` に無いときは、テキストファイルは変えません。その項目は `status` が `unmatched`、`matchedBy` が空です。`excluded` が `true` の項目は、対応が付いても付かなくてもテキストを変えません。`status` と `matchedBy` もそのままです。
 
 選んだ番号の行がある項目は、その行に書いてある位置だけを差し替えます。空文字も含めます。`sourceByteStart` が `-1` の位置は残します。差し替えるのは、その回に読み直した原文のバイト範囲です。一致の外側と、原文と原文のあいだは残します。差し替えは開始位置、長さ、配列の位置の順に組み立て、結果を読んだときと同じ符号化と BOM で出力します。変更後文字列は NFC にしてから符号化します。
 
 `-source` のときは、番号の行の代わりに各項目の `source` を差し込みます。空文字も含めます。`sourceByteStart` が `-1` の位置は残します。`source` が一致の位置より短いときは、書いてある位置だけを書きます。長い分は書きません。NFC にはせず、原文のまま符号化します。`replacements` は残します。`used` は `"source"` にします。
 
-書き戻しで更新するのは、先頭の `used` と `methods`、全項目の `status` と `matchedBy` だけです。`-source` のときは `used` を `"source"` にします。`methods` は実行順へ並べ替えます。`-disable` で外した方式は消しません。`toolVersion`、`bom`、`lineEnding`、`file`、`sourceNames`、`key`、`before`、`source`、`after`、`sourceByteStart`、`sourceByteLength` は変えません。`encoding` は種類を変えず、表記だけ揃えます。`program`、`fileVersion`、`note`、`pattern`、`keyNames`、`replacementNames`、`replacements` も変えません。
+書き戻しで更新するのは、先頭の `used` と `methods`、`excluded` が `true` でない項目の `status` と `matchedBy` だけです。`-source` のときは `used` を `"source"` にします。`methods` は実行順へ並べ替えます。`-disable` で外した方式は消しません。`toolVersion`、`bom`、`lineEnding`、`file`、`sourceNames`、`key`、`before`、`source`、`after`、`sourceByteStart`、`sourceByteLength` は変えません。`encoding` は種類を変えず、表記だけ揃えます。`program`、`fileVersion`、`note`、`pattern`、`keyNames`、`replacementNames`、`replacements` も変えません。`excluded` が `true` の項目は、そのキーを `true` のまま残します。無い、null、`false` の項目には、このキーを書きません。
 
 書き込んだ項目は次のようにします。
 
@@ -375,7 +378,9 @@ JSON の形や、フィールドの意味、配列の並び、番号の数え方
 
 `sourceByteStart` は抽出したときの位置のままです。ファイルの前にバイトが増えたり、その位置の原文が変わったりすると、次の `sourceByte` は外れます。外れたときは後ろの方式が探します。
 
-`matchedBy` と `status` は、書き戻しのたびに全項目を書き直します。JSON の変更後文字列を手で直しても、次に書き戻すまでは `matchedBy` は変わりません。`program` と `toolVersion` は、入力の JSON に書いてあった文字列のまま残します。`fileVersion` と `note` は書き戻しで読みません。入力に書いてあった JSON の値を残します。`fileVersion` が無ければ `1`、`note` が無ければ空文字を書きます。
+`matchedBy` と `status` は、書き戻しのたびに、`excluded` が `true` でない項目を書き直します。JSON の変更後文字列を手で直しても、次に書き戻すまでは `matchedBy` は変わりません。`program` と `toolVersion` は、入力の JSON に書いてあった文字列のまま残します。`fileVersion` と `note` は書き戻しで読みません。入力に書いてあった JSON の値を残します。`fileVersion` が無ければ `1`、`note` が無ければ空文字を書きます。
+
+標準エラーに出す書き戻した件数と、対応しなかった件数は、`excluded` が `true` の項目を除いた数です。対象外の項目は、対応しなかった件数に入れません。
 
 書き戻す項目が0件でも、符号化し直したテキストファイルを出力します。変更が無ければ、入力と同じバイト列になります。
 
@@ -400,7 +405,7 @@ excerptStringPutback putback [-language en|ja] -source -o <出力ファイル> [
 
 ## 7. 人が変えてよいフィールド
 
-人が変えてよいのは、原則として `replacementNames`、`fileVersion`、`note`、各項目の `replacements` です。`fileVersion` は、その JSON がどの版かを人が見分けるための値です。`fileVersion` と `note` には JSON の値を自由に書けます。このツールは中身を読まず、テキストへも書き込みません。`source`、`key`、`before`、`after`、`sourceByteStart`、`sourceByteLength`、`pattern`、符号化は、書き戻しの対応づけに使います。書き戻しでは変えません。`source` を人が書き換えると、対応づけに使う文字列と、`-source` が書き込む文字列の両方が変わります。
+人が変えてよいのは、原則として `replacementNames`、`fileVersion`、`note`、各項目の `replacements` と `excluded` です。`fileVersion` は、その JSON がどの版かを人が見分けるための値です。`fileVersion` と `note` には JSON の値を自由に書けます。このツールは中身を読まず、テキストへも書き込みません。`excluded` が `true` の項目は書き戻し対象外です。書き戻しではこの値を変えません。`source`、`key`、`before`、`after`、`sourceByteStart`、`sourceByteLength`、`pattern`、符号化は、書き戻しの対応づけに使います。書き戻しでは変えません。`source` を人が書き換えると、対応づけに使う文字列と、`-source` が書き込む文字列の両方が変わります。
 
 JSON は UTF-8（BOM なし）で保存します。
 

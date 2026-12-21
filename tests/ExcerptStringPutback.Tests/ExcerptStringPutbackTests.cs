@@ -964,6 +964,339 @@ public class ExcerptStringPutbackTests
     }
 
     [Fact]
+    public void Excluded_entry_is_not_put_back_and_does_not_take_the_span()
+    {
+        using var dir = Temp();
+        var text = Path.Combine(dir, "in.txt");
+        File.WriteAllText(text, "Hello");
+        var json = Path.Combine(dir, "cat.json");
+        File.WriteAllText(json, """
+        {
+          "formatVersion": 4,
+          "pattern": "(Hello)",
+          "encoding": "utf-8",
+          "used": 0,
+          "entries": [
+            {
+              "key": ["id"],
+              "before": [""],
+              "source": ["Hello"],
+              "after": [""],
+              "replacements": [["NO"]],
+              "sourceByteStart": [0],
+              "sourceByteLength": [5],
+              "excluded": true,
+              "status": "exact",
+              "matchedBy": "sourceByte"
+            },
+            {
+              "source": ["Hello"],
+              "replacements": [["YES"]],
+              "sourceByteStart": [9],
+              "sourceByteLength": [5],
+              "status": "",
+              "matchedBy": ""
+            }
+          ]
+        }
+        """);
+        var output = Path.Combine(dir, "out.txt");
+        var (code, _, stderr) = Run("putback", "-o", output, json, text);
+        Assert.Equal(0, code);
+        Assert.Equal("YES", File.ReadAllText(output));
+        Assert.Equal("Hello", File.ReadAllText(text));
+        Assert.Contains("1 件を書き戻しました。", stderr);
+        Assert.DoesNotContain("対応しなかった", stderr);
+        var raw = File.ReadAllText(json);
+        var lengthAt = raw.IndexOf("\"sourceByteLength\"", StringComparison.Ordinal);
+        var excludedAt = raw.IndexOf("\"excluded\"", StringComparison.Ordinal);
+        var statusAt = raw.IndexOf("\"status\"", StringComparison.Ordinal);
+        Assert.True(lengthAt >= 0 && lengthAt < excludedAt && excludedAt < statusAt);
+        Assert.True(statusAt < raw.LastIndexOf("\"matchedBy\"", StringComparison.Ordinal));
+        Assert.Equal(1, raw.Split("\"excluded\"").Length - 1);
+        var catalog = CatalogJson.Parse(raw);
+        Assert.True(catalog.Entries[0].Excluded);
+        Assert.False(catalog.Entries[1].Excluded);
+        Assert.Equal("exact", catalog.Entries[0].Status);
+        Assert.Equal("sourceByte", catalog.Entries[0].MatchedBy);
+        Assert.Equal(new[] { "id" }, catalog.Entries[0].Key);
+        Assert.Equal(new[] { "Hello" }, catalog.Entries[0].Source);
+        Assert.Equal(new[] { "NO" }, Assert.Single(catalog.Entries[0].Replacements));
+        Assert.Equal(new[] { 0 }, catalog.Entries[0].ByteStart);
+        Assert.Equal(new[] { 5 }, catalog.Entries[0].ByteLength);
+        Assert.Equal("exact", catalog.Entries[1].Status);
+        Assert.Equal("exact", catalog.Entries[1].MatchedBy);
+    }
+
+    [Fact]
+    public void Excluded_source_putback_writes_no_bytes_for_that_entry()
+    {
+        using var dir = Temp();
+        var text = Path.Combine(dir, "in.txt");
+        File.WriteAllText(text, "MSG=Hi\n");
+        var json = Path.Combine(dir, "cat.json");
+        File.WriteAllText(json, """
+        {
+          "formatVersion": 4,
+          "pattern": "(?m)^(?Key<id>[^=]+)=(?Source<value>.*)$",
+          "encoding": "utf-8",
+          "keyNames": ["id"],
+          "sourceNames": ["value"],
+          "entries": [
+            {
+              "key": ["MSG"],
+              "before": ["MSG="],
+              "source": ["Hello"],
+              "after": [""],
+              "replacements": [["NO"]],
+              "sourceByteStart": [4],
+              "sourceByteLength": [2],
+              "excluded": true,
+              "status": "",
+              "matchedBy": ""
+            }
+          ]
+        }
+        """);
+        var output = Path.Combine(dir, "out.txt");
+        var (code, _, stderr) = Run("putback", "-source", "-o", output, json, text);
+        Assert.Equal(0, code);
+        Assert.Equal("MSG=Hi\n", File.ReadAllText(output));
+        Assert.Contains("0 件を書き戻しました。", stderr);
+        Assert.DoesNotContain("対応しなかった", stderr);
+        var entry = Assert.Single(CatalogJson.Parse(File.ReadAllText(json)).Entries);
+        Assert.True(entry.Excluded);
+        Assert.Equal("", entry.Status);
+        Assert.Equal("", entry.MatchedBy);
+        Assert.Equal(new[] { "MSG" }, entry.Key);
+        Assert.Equal(new[] { "Hello" }, entry.Source);
+        Assert.Equal(new[] { "NO" }, Assert.Single(entry.Replacements));
+        Assert.Equal(new[] { 4 }, entry.ByteStart);
+        Assert.Equal(new[] { 2 }, entry.ByteLength);
+        Assert.Equal(UsedValue.Source, CatalogJson.Parse(File.ReadAllText(json)).Used);
+    }
+
+    [Fact]
+    public void Excluded_duplicate_key_leaves_the_remaining_key_unique()
+    {
+        using var dir = Temp();
+        var text = Path.Combine(dir, "in.txt");
+        File.WriteAllText(text, "MSG=A\n");
+        var json = Path.Combine(dir, "cat.json");
+        File.WriteAllText(json, """
+        {
+          "formatVersion": 4,
+          "pattern": "(?m)^(?Key<id>[^=]+)=(?Source<value>.*)$",
+          "encoding": "utf-8",
+          "keyNames": ["id"],
+          "sourceNames": ["value"],
+          "methods": ["key"],
+          "entries": [
+            {
+              "key": ["MSG"],
+              "source": ["A"],
+              "replacements": [["NO"]],
+              "excluded": true,
+              "status": "exact",
+              "matchedBy": "sourceByte"
+            },
+            {
+              "key": ["MSG"],
+              "source": ["OLD"],
+              "replacements": [["YES"]]
+            }
+          ]
+        }
+        """);
+        var output = Path.Combine(dir, "out.txt");
+        Assert.Equal(0, Run("putback", "-o", output, json, text).Code);
+        Assert.Equal("MSG=YES\n", File.ReadAllText(output));
+        var catalog = CatalogJson.Parse(File.ReadAllText(json));
+        Assert.Equal("exact", catalog.Entries[0].Status);
+        Assert.Equal("sourceByte", catalog.Entries[0].MatchedBy);
+        Assert.Equal("revised", catalog.Entries[1].Status);
+        Assert.Equal("key", catalog.Entries[1].MatchedBy);
+    }
+
+    [Fact]
+    public void Excluded_row_is_not_an_align_candidate()
+    {
+        using var dir = Temp();
+        var text = Path.Combine(dir, "in.txt");
+        File.WriteAllText(text, "same");
+        var json = Path.Combine(dir, "cat.json");
+        File.WriteAllText(json, """
+        {
+          "formatVersion": 4,
+          "pattern": "(.*)",
+          "encoding": "utf-8",
+          "methods": ["align"],
+          "entries": [
+            {
+              "source": ["same"],
+              "replacements": [["NO"]],
+              "excluded": true,
+              "status": "revised",
+              "matchedBy": "revised"
+            },
+            {
+              "source": ["same"],
+              "replacements": [["YES"]]
+            }
+          ]
+        }
+        """);
+        var output = Path.Combine(dir, "out.txt");
+        Assert.Equal(0, Run("putback", "-o", output, json, text).Code);
+        Assert.Equal("YES", File.ReadAllText(output));
+        var catalog = CatalogJson.Parse(File.ReadAllText(json));
+        Assert.Equal("revised", catalog.Entries[0].Status);
+        Assert.Equal("revised", catalog.Entries[0].MatchedBy);
+        Assert.Equal("exact", catalog.Entries[1].Status);
+        Assert.Equal("align", catalog.Entries[1].MatchedBy);
+    }
+
+    [Fact]
+    public void Excluded_rows_are_not_counted_as_unmatched()
+    {
+        using var dir = Temp();
+        var text = Path.Combine(dir, "in.txt");
+        File.WriteAllText(text, "Hello");
+        var json = Path.Combine(dir, "cat.json");
+        File.WriteAllText(json, """
+        {
+          "formatVersion": 4,
+          "pattern": "(Hello)",
+          "encoding": "utf-8",
+          "methods": ["sourceByte", "exact"],
+          "entries": [
+            {
+              "source": ["Hello"],
+              "replacements": [["NO"]],
+              "sourceByteStart": [0],
+              "sourceByteLength": [5],
+              "excluded": true,
+              "status": "unmatched",
+              "matchedBy": ""
+            },
+            {
+              "source": ["Gone"],
+              "replacements": [["ZZ"]],
+              "sourceByteStart": [0],
+              "sourceByteLength": [4]
+            }
+          ]
+        }
+        """);
+        var output = Path.Combine(dir, "out.txt");
+        var (code, _, stderr) = Run("putback", "-o", output, json, text);
+        Assert.Equal(0, code);
+        Assert.Equal("Hello", File.ReadAllText(output));
+        Assert.Contains("0 件を書き戻しました。対応しなかった項目は 1 件です。", stderr);
+        Assert.DoesNotContain("2 件", stderr);
+        Assert.Equal("unmatched", CatalogJson.Parse(File.ReadAllText(json)).Entries[0].Status);
+        Assert.Equal("", CatalogJson.Parse(File.ReadAllText(json)).Entries[0].MatchedBy);
+    }
+
+    [Fact]
+    public void Missing_null_and_false_excluded_put_back_and_are_omitted()
+    {
+        using var dir = Temp();
+        var text = Path.Combine(dir, "in.txt");
+        var json = Path.Combine(dir, "cat.json");
+        var output = Path.Combine(dir, "out.txt");
+        foreach (var excluded in new[] { "", "\"excluded\": false,", "\"excluded\": null," })
+        {
+            File.WriteAllText(text, "Hello");
+            File.WriteAllText(json, $$"""
+            {
+              "formatVersion": 4,
+              "pattern": "(Hello)",
+              "encoding": "utf-8",
+              "entries": [
+                {
+                  "source": ["Hello"],
+                  "replacements": [["Bye"]],
+                  "sourceByteStart": [0],
+                  "sourceByteLength": [5],
+                  {{excluded}}
+                  "status": "",
+                  "matchedBy": ""
+                }
+              ]
+            }
+            """);
+            Assert.Equal(0, Run("putback", "-o", output, json, text).Code);
+            Assert.Equal("Bye", File.ReadAllText(output));
+            Assert.DoesNotContain("\"excluded\"", File.ReadAllText(json), StringComparison.Ordinal);
+            Assert.False(CatalogJson.Parse(File.ReadAllText(json)).Entries[0].Excluded);
+        }
+    }
+
+    [Fact]
+    public void Excluded_string_or_number_is_a_json_error()
+    {
+        using var dir = Temp();
+        var text = Path.Combine(dir, "in.txt");
+        File.WriteAllText(text, "Hello");
+        var json = Path.Combine(dir, "cat.json");
+        var output = Path.Combine(dir, "out.txt");
+        foreach (var excluded in new[] { "\"yes\"", "1" })
+        {
+            var body = $$"""
+            {"formatVersion":4,"pattern":"(Hello)","encoding":"utf-8","entries":[{"source":["Hello"],"replacements":[["Bye"]],"excluded":{{excluded}}}]}
+            """;
+            File.WriteAllText(json, body);
+            var failed = Run("putback", "-o", output, json, text);
+            Assert.Equal(1, failed.Code);
+            Assert.Contains("JSON の形式が違います。", failed.Stderr);
+            Assert.Equal("Hello", File.ReadAllText(text));
+            Assert.Equal(body, File.ReadAllText(json));
+        }
+
+        File.WriteAllText(json, """
+        {"formatVersion":4,"pattern":"(Hello)","encoding":"utf-8","entries":[{"source":["Hello"],"excluded":"yes"}]}
+        """);
+        var english = Run("putback", "-language", "en", "-o", output, json, text);
+        Assert.Equal(1, english.Code);
+        Assert.Contains("The JSON format is invalid.", english.Stderr);
+    }
+
+    [Fact]
+    public void Excerpt_does_not_carry_excluded()
+    {
+        using var dir = Temp();
+        var text = Path.Combine(dir, "in.txt");
+        File.WriteAllText(text, "Hello");
+        var json = Path.Combine(dir, "out.json");
+        File.WriteAllText(json, """
+        {
+          "formatVersion": 4,
+          "pattern": "(Hello)",
+          "encoding": "utf-8",
+          "entries": [
+            {
+              "source": ["OLD"],
+              "replacements": [["KEEP"]],
+              "excluded": true,
+              "status": "exact",
+              "matchedBy": "key"
+            }
+          ]
+        }
+        """);
+        Assert.Equal(0, Run("excerpt", "-encoding", "utf-8", "-pattern", "(Hello)", "-o", json, text).Code);
+        var raw = File.ReadAllText(json);
+        Assert.DoesNotContain("\"excluded\"", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("KEEP", raw, StringComparison.Ordinal);
+        var entry = Assert.Single(CatalogJson.Parse(raw).Entries);
+        Assert.False(entry.Excluded);
+        Assert.Equal(new[] { "Hello" }, entry.Source);
+        Assert.Equal("", entry.Status);
+        Assert.Equal("", entry.MatchedBy);
+    }
+
+    [Fact]
     public void Literal_backslash_n_in_a_target_is_not_a_newline()
     {
         var catalog = Extract("Hello", "(Hello)");

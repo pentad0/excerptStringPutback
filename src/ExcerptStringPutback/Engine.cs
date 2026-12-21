@@ -111,6 +111,11 @@ internal static class Engine
         foreach (var (entryIndex, pair) in pairs)
         {
             var entry = catalog.Entries[entryIndex];
+            if (entry.Excluded)
+            {
+                continue;
+            }
+
             IReadOnlyList<string> row;
             if (writeSource)
             {
@@ -144,6 +149,11 @@ internal static class Engine
         for (var i = 0; i < catalog.Entries.Count; i++)
         {
             var entry = catalog.Entries[i];
+            if (entry.Excluded)
+            {
+                continue;
+            }
+
             if (!written.TryGetValue(i, out var pair))
             {
                 entry.Status = "unmatched";
@@ -170,7 +180,7 @@ internal static class Engine
         Action<int, int, string> pair)
     {
         var entries = Group(catalog.Entries.Select((entry, index) => (index, Key: entry.Key.ToArray()))
-            .Where(item => item.Key.Length == catalog.KeyNames.Count && !pairs.ContainsKey(item.index)));
+            .Where(item => !catalog.Entries[item.index].Excluded && item.Key.Length == catalog.KeyNames.Count && !pairs.ContainsKey(item.index)));
         var spans = Group(hits.Select((hit, index) => (index, Key: KeyInCatalogOrder(catalog, compiled, hit).ToArray()))
             .Where(item => !usedSpans.Contains(item.index)));
         foreach (var (key, entryIndexes) in entries)
@@ -251,7 +261,7 @@ internal static class Engine
     {
         for (var i = 0; i < catalog.Entries.Count; i++)
         {
-            if (pairs.ContainsKey(i))
+            if (pairs.ContainsKey(i) || catalog.Entries[i].Excluded)
             {
                 continue;
             }
@@ -334,7 +344,9 @@ internal static class Engine
         HashSet<int> usedSpans,
         Action<int, int, string> pair)
     {
-        var entries = GroupFree(catalog.Entries.Select((entry, index) => (index, entry.Source.ToArray())), pairs.ContainsKey);
+        var entries = GroupFree(
+            catalog.Entries.Select((entry, index) => (index, entry.Source.ToArray())).Where(item => !catalog.Entries[item.index].Excluded),
+            pairs.ContainsKey);
         var spans = GroupFree(hits.Select((hit, index) => (index, hit.Source)), usedSpans.Contains);
         foreach (var (source, entryIndexes) in entries)
         {
@@ -353,7 +365,8 @@ internal static class Engine
         Action<int, int, string> pair)
     {
         var entries = GroupFree(
-            catalog.Entries.Select((entry, index) => (index, ContextOf(entry.Before, entry.Source, entry.After))),
+            catalog.Entries.Select((entry, index) => (index, ContextOf(entry.Before, entry.Source, entry.After)))
+                .Where(item => !catalog.Entries[item.index].Excluded),
             pairs.ContainsKey,
             static context => HasContext(context));
         var spans = GroupFree(
@@ -396,7 +409,7 @@ internal static class Engine
             var olds = new List<int>();
             for (var i = left.Entry + 1; i < right.Entry; i++)
             {
-                if (!pairs.ContainsKey(i))
+                if (!pairs.ContainsKey(i) && !catalog.Entries[i].Excluded)
                 {
                     olds.Add(i);
                 }

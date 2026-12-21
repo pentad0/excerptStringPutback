@@ -20,6 +20,8 @@ internal sealed class Entry
 
     public List<int> ByteLength { get; set; } = new();
 
+    public bool Excluded { get; set; }
+
     public string Status { get; set; } = "";
 
     public string MatchedBy { get; set; } = "";
@@ -290,6 +292,11 @@ internal static class CatalogJson
         RowsProp(builder, 3, "replacements", entry.Replacements);
         IntsProp(builder, 3, "sourceByteStart", entry.ByteStart);
         IntsProp(builder, 3, "sourceByteLength", entry.ByteLength);
+        if (entry.Excluded)
+        {
+            BoolProp(builder, 3, "excluded", true);
+        }
+
         StringProp(builder, 3, "status", entry.Status);
         StringProp(builder, 3, "matchedBy", entry.MatchedBy, last: true);
         builder.Append("    }");
@@ -319,6 +326,7 @@ internal static class CatalogJson
                 Replacements = OptionalRows(item, "replacements"),
                 ByteStart = OptionalInts(item, "sourceByteStart", -1),
                 ByteLength = OptionalInts(item, "sourceByteLength", 0),
+                Excluded = OptionalBool(item, "excluded"),
                 Status = OptionalString(item, "status"),
                 MatchedBy = OptionalString(item, "matchedBy"),
             });

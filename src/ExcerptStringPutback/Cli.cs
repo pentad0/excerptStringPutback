@@ -148,10 +148,11 @@ public static class Cli
         var output = Engine.Write(catalog, textPath, number, disabled, stderr, writeSource);
         TextCodec.WriteBytes(textOut, output);
         CatalogJson.Write(jsonOut, catalog);
-        var unmatched = catalog.Entries.Count(entry => entry.Status == "unmatched");
+        var open = catalog.Entries.Where(entry => !entry.Excluded).ToList();
+        var unmatched = open.Count(entry => entry.Status == "unmatched");
         stderr.WriteLine(unmatched == 0
-            ? text.Format(text.Wrote, catalog.Entries.Count)
-            : text.Format(text.WroteWithUnmatched, catalog.Entries.Count - unmatched, unmatched));
+            ? text.Format(text.Wrote, open.Count)
+            : text.Format(text.WroteWithUnmatched, open.Count - unmatched, unmatched));
     }
 
     private static (string? Language, string[] Remaining) SplitLanguage(string[] args)
