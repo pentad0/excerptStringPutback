@@ -34,7 +34,7 @@ public class ExcerptStringPutbackTests
         Assert.Equal(new[] { 5 }, entry.ByteLength);
         Assert.Equal("", entry.Status);
         Assert.Equal("", entry.MatchedBy);
-        Assert.False(entry.Excluded);
+        Assert.False(entry.PutbackExcluded);
         Assert.Equal(new[] { "changed" }, catalog.ReplacementNames);
         Assert.Equal(0, catalog.Used);
         Assert.Equal("1", catalog.FileVersion.Json);
@@ -48,7 +48,7 @@ public class ExcerptStringPutbackTests
         Assert.StartsWith("{\n  \"program\": \"excerptStringPutback\"", raw, StringComparison.Ordinal);
         Assert.Contains("  \"fileVersion\": 1,\n  \"note\": \"\",\n", raw, StringComparison.Ordinal);
         Assert.Contains("  \"bom\": false,\n  \"lineEnding\": \"LF\",\n", raw, StringComparison.Ordinal);
-        Assert.Contains("      \"excluded\": false,\n", raw, StringComparison.Ordinal);
+        Assert.Contains("      \"putbackExcluded\": false,\n", raw, StringComparison.Ordinal);
         Assert.DoesNotContain("\\u003c", raw, StringComparison.Ordinal);
     }
 
@@ -966,7 +966,7 @@ public class ExcerptStringPutbackTests
     }
 
     [Fact]
-    public void Excluded_entry_is_not_put_back_and_does_not_take_the_span()
+    public void PutbackExcluded_entry_is_not_put_back_and_does_not_take_the_span()
     {
         using var dir = Temp();
         var text = Path.Combine(dir, "in.txt");
@@ -987,7 +987,7 @@ public class ExcerptStringPutbackTests
               "replacements": [["NO"]],
               "sourceByteStart": [0],
               "sourceByteLength": [5],
-              "excluded": true,
+              "putbackExcluded": true,
               "status": "exact",
               "matchedBy": "sourceByte"
             },
@@ -1011,16 +1011,16 @@ public class ExcerptStringPutbackTests
         Assert.DoesNotContain("対応しなかった", stderr);
         var raw = File.ReadAllText(json);
         var lengthAt = raw.IndexOf("\"sourceByteLength\"", StringComparison.Ordinal);
-        var excludedAt = raw.IndexOf("\"excluded\"", StringComparison.Ordinal);
+        var putbackExcludedAt = raw.IndexOf("\"putbackExcluded\"", StringComparison.Ordinal);
         var statusAt = raw.IndexOf("\"status\"", StringComparison.Ordinal);
-        Assert.True(lengthAt >= 0 && lengthAt < excludedAt && excludedAt < statusAt);
+        Assert.True(lengthAt >= 0 && lengthAt < putbackExcludedAt && putbackExcludedAt < statusAt);
         Assert.True(statusAt < raw.LastIndexOf("\"matchedBy\"", StringComparison.Ordinal));
-        Assert.Contains("\"excluded\": false", raw, StringComparison.Ordinal);
-        Assert.Equal(2, raw.Split("\"excluded\"").Length - 1);
+        Assert.Contains("\"putbackExcluded\": false", raw, StringComparison.Ordinal);
+        Assert.Equal(2, raw.Split("\"putbackExcluded\"").Length - 1);
         var catalog = CatalogJson.Parse(raw);
         Assert.Equal(5, catalog.FormatVersion);
-        Assert.True(catalog.Entries[0].Excluded);
-        Assert.False(catalog.Entries[1].Excluded);
+        Assert.True(catalog.Entries[0].PutbackExcluded);
+        Assert.False(catalog.Entries[1].PutbackExcluded);
         Assert.Equal("exact", catalog.Entries[0].Status);
         Assert.Equal("sourceByte", catalog.Entries[0].MatchedBy);
         Assert.Equal(new[] { "id" }, catalog.Entries[0].Key);
@@ -1033,7 +1033,7 @@ public class ExcerptStringPutbackTests
     }
 
     [Fact]
-    public void Excluded_source_putback_writes_no_bytes_for_that_entry()
+    public void PutbackExcluded_source_putback_writes_no_bytes_for_that_entry()
     {
         using var dir = Temp();
         var text = Path.Combine(dir, "in.txt");
@@ -1055,7 +1055,7 @@ public class ExcerptStringPutbackTests
               "replacements": [["NO"]],
               "sourceByteStart": [4],
               "sourceByteLength": [2],
-              "excluded": true,
+              "putbackExcluded": true,
               "status": "",
               "matchedBy": ""
             }
@@ -1069,7 +1069,7 @@ public class ExcerptStringPutbackTests
         Assert.Contains("0 件を書き戻しました。", stderr);
         Assert.DoesNotContain("対応しなかった", stderr);
         var entry = Assert.Single(CatalogJson.Parse(File.ReadAllText(json)).Entries);
-        Assert.True(entry.Excluded);
+        Assert.True(entry.PutbackExcluded);
         Assert.Equal("", entry.Status);
         Assert.Equal("", entry.MatchedBy);
         Assert.Equal(new[] { "MSG" }, entry.Key);
@@ -1083,7 +1083,7 @@ public class ExcerptStringPutbackTests
     }
 
     [Fact]
-    public void Excluded_duplicate_key_leaves_the_remaining_key_unique()
+    public void PutbackExcluded_duplicate_key_leaves_the_remaining_key_unique()
     {
         using var dir = Temp();
         var text = Path.Combine(dir, "in.txt");
@@ -1102,7 +1102,7 @@ public class ExcerptStringPutbackTests
               "key": ["MSG"],
               "source": ["A"],
               "replacements": [["NO"]],
-              "excluded": true,
+              "putbackExcluded": true,
               "status": "exact",
               "matchedBy": "sourceByte"
             },
@@ -1126,7 +1126,7 @@ public class ExcerptStringPutbackTests
     }
 
     [Fact]
-    public void Excluded_row_is_not_an_align_candidate()
+    public void PutbackExcluded_row_is_not_an_align_candidate()
     {
         using var dir = Temp();
         var text = Path.Combine(dir, "in.txt");
@@ -1142,7 +1142,7 @@ public class ExcerptStringPutbackTests
             {
               "source": ["same"],
               "replacements": [["NO"]],
-              "excluded": true,
+              "putbackExcluded": true,
               "status": "revised",
               "matchedBy": "revised"
             },
@@ -1165,7 +1165,7 @@ public class ExcerptStringPutbackTests
     }
 
     [Fact]
-    public void Excluded_rows_are_not_counted_as_unmatched()
+    public void PutbackExcluded_rows_are_not_counted_as_unmatched()
     {
         using var dir = Temp();
         var text = Path.Combine(dir, "in.txt");
@@ -1183,7 +1183,7 @@ public class ExcerptStringPutbackTests
               "replacements": [["NO"]],
               "sourceByteStart": [0],
               "sourceByteLength": [5],
-              "excluded": true,
+              "putbackExcluded": true,
               "status": "unmatched",
               "matchedBy": ""
             },
@@ -1208,7 +1208,7 @@ public class ExcerptStringPutbackTests
     }
 
     [Fact]
-    public void Version_4_without_excluded_puts_every_row_back()
+    public void Version_4_without_putbackExcluded_puts_every_row_back()
     {
         using var dir = Temp();
         var text = Path.Combine(dir, "in.txt");
@@ -1222,18 +1222,18 @@ public class ExcerptStringPutbackTests
         Assert.Equal("Bye", File.ReadAllText(output));
         var raw = File.ReadAllText(json);
         Assert.Contains("\"formatVersion\": 4", raw, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"excluded\"", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"putbackExcluded\"", raw, StringComparison.Ordinal);
         Assert.Equal(4, CatalogJson.Parse(raw).FormatVersion);
     }
 
     [Fact]
-    public void Version_5_without_a_true_excluded_stays_version_5()
+    public void Version_5_without_a_true_putbackExcluded_stays_version_5()
     {
         using var dir = Temp();
         var text = Path.Combine(dir, "in.txt");
         var json = Path.Combine(dir, "cat.json");
         var output = Path.Combine(dir, "out.txt");
-        foreach (var excluded in new[] { "", "\"excluded\": false,", "\"excluded\": null," })
+        foreach (var putbackExcluded in new[] { "", "\"putbackExcluded\": false,", "\"putbackExcluded\": null," })
         {
             File.WriteAllText(text, "Hello");
             File.WriteAllText(json, $$"""
@@ -1247,7 +1247,7 @@ public class ExcerptStringPutbackTests
                   "replacements": [["Bye"]],
                   "sourceByteStart": [0],
                   "sourceByteLength": [5],
-                  {{excluded}}
+                  {{putbackExcluded}}
                   "status": "",
                   "matchedBy": ""
                 }
@@ -1258,54 +1258,156 @@ public class ExcerptStringPutbackTests
             Assert.Equal("Bye", File.ReadAllText(output));
             var raw = File.ReadAllText(json);
             Assert.Contains("\"formatVersion\": 5", raw, StringComparison.Ordinal);
-            Assert.Contains("\"excluded\": false", raw, StringComparison.Ordinal);
-            Assert.DoesNotContain("\"excluded\": true", raw, StringComparison.Ordinal);
-            Assert.False(CatalogJson.Parse(raw).Entries[0].Excluded);
+            Assert.Contains("\"putbackExcluded\": false", raw, StringComparison.Ordinal);
+            Assert.DoesNotContain("\"putbackExcluded\": true", raw, StringComparison.Ordinal);
+            Assert.False(CatalogJson.Parse(raw).Entries[0].PutbackExcluded);
         }
     }
 
     [Fact]
-    public void Version_4_with_excluded_is_rejected()
+    public void Version_4_with_putbackExcluded_is_rejected()
     {
         using var dir = Temp();
         var text = Path.Combine(dir, "in.txt");
         File.WriteAllText(text, "Hello");
         var json = Path.Combine(dir, "cat.json");
         var output = Path.Combine(dir, "out.txt");
-        foreach (var excluded in new[] { "true", "false", "null" })
+        foreach (var putbackExcluded in new[] { "true", "false", "null" })
         {
             var body = $$"""
-            {"formatVersion":4,"pattern":"(Hello)","encoding":"utf-8","entries":[{"source":["Hello"],"replacements":[["Bye"]],"excluded":{{excluded}}}]}
+            {"formatVersion":4,"pattern":"(Hello)","encoding":"utf-8","entries":[{"source":["Hello"],"replacements":[["Bye"]],"putbackExcluded":{{putbackExcluded}}}]}
             """;
             File.WriteAllText(json, body);
             var failed = Run("putback", "-o", output, json, text);
             Assert.Equal(1, failed.Code);
-            Assert.Contains("excluded を使うカタログは formatVersion 5 です。", failed.Stderr);
+            Assert.Contains("putbackExcluded を使うカタログは formatVersion 5 です。", failed.Stderr);
             Assert.Equal("Hello", File.ReadAllText(text));
             Assert.Equal(body, File.ReadAllText(json));
             Assert.False(File.Exists(output));
         }
 
         File.WriteAllText(json, """
-        {"formatVersion":4,"pattern":"(Hello)","encoding":"utf-8","entries":[{"source":["Hello"],"excluded":true}]}
+        {"formatVersion":4,"pattern":"(Hello)","encoding":"utf-8","entries":[{"source":["Hello"],"putbackExcluded":true}]}
         """);
         var english = Run("putback", "-language", "en", "-o", output, json, text);
         Assert.Equal(1, english.Code);
-        Assert.Contains("A catalog that uses excluded must be formatVersion 5.", english.Stderr);
+        Assert.Contains("A catalog that uses putbackExcluded must be formatVersion 5.", english.Stderr);
     }
 
     [Fact]
-    public void Excluded_string_or_number_is_a_json_error()
+    public void Old_excluded_name_is_not_read()
+    {
+        using var dir = Temp();
+        var text = Path.Combine(dir, "in.txt");
+        var json = Path.Combine(dir, "cat.json");
+        var output = Path.Combine(dir, "out.txt");
+        File.WriteAllText(text, "Hello");
+        File.WriteAllText(json, """
+        {
+          "formatVersion": 5,
+          "pattern": "(Hello)",
+          "encoding": "utf-8",
+          "entries": [
+            {
+              "source": ["Hello"],
+              "replacements": [["Bye"]],
+              "sourceByteStart": [0],
+              "sourceByteLength": [5],
+              "excluded": true,
+              "status": "",
+              "matchedBy": ""
+            }
+          ]
+        }
+        """);
+        var (code, _, stderr) = Run("putback", "-o", output, json, text);
+        Assert.Equal(0, code);
+        Assert.Equal("Bye", File.ReadAllText(output));
+        Assert.Contains("1 件を書き戻しました。", stderr);
+        var raw = File.ReadAllText(json);
+        Assert.Contains("\"formatVersion\": 5", raw, StringComparison.Ordinal);
+        Assert.Contains("\"putbackExcluded\": false", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"excluded\"", raw, StringComparison.Ordinal);
+        Assert.False(CatalogJson.Parse(raw).Entries[0].PutbackExcluded);
+
+        File.WriteAllText(text, "Hello");
+        File.WriteAllText(json, """
+        {
+          "formatVersion": 5,
+          "pattern": "(Hello)",
+          "encoding": "utf-8",
+          "entries": [
+            {
+              "source": ["Hello"],
+              "replacements": [["NO"]],
+              "sourceByteStart": [0],
+              "sourceByteLength": [5],
+              "excluded": true,
+              "putbackExcluded": false
+            }
+          ]
+        }
+        """);
+        Assert.Equal(0, Run("putback", "-o", output, json, text).Code);
+        Assert.Equal("NO", File.ReadAllText(output));
+        raw = File.ReadAllText(json);
+        Assert.Contains("\"putbackExcluded\": false", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"excluded\"", raw, StringComparison.Ordinal);
+
+        File.WriteAllText(text, "Hello");
+        File.WriteAllText(json, """
+        {
+          "formatVersion": 5,
+          "pattern": "(Hello)",
+          "encoding": "utf-8",
+          "entries": [
+            {
+              "source": ["Hello"],
+              "replacements": [["NO"]],
+              "sourceByteStart": [0],
+              "sourceByteLength": [5],
+              "excluded": true,
+              "putbackExcluded": true,
+              "status": "exact",
+              "matchedBy": "sourceByte"
+            }
+          ]
+        }
+        """);
+        var skipped = Run("putback", "-o", output, json, text);
+        Assert.Equal(0, skipped.Code);
+        Assert.Equal("Hello", File.ReadAllText(output));
+        Assert.Contains("0 件を書き戻しました。", skipped.Stderr);
+        raw = File.ReadAllText(json);
+        Assert.Contains("\"putbackExcluded\": true", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"excluded\"", raw, StringComparison.Ordinal);
+        Assert.True(CatalogJson.Parse(raw).Entries[0].PutbackExcluded);
+        Assert.Equal("exact", CatalogJson.Parse(raw).Entries[0].Status);
+
+        File.WriteAllText(text, "Hello");
+        File.WriteAllText(json, """
+        {"formatVersion":4,"pattern":"(Hello)","encoding":"utf-8","entries":[{"source":["Hello"],"replacements":[["Bye"]],"sourceByteStart":[0],"sourceByteLength":[5],"excluded":true}]}
+        """);
+        Assert.Equal(0, Run("putback", "-o", output, json, text).Code);
+        Assert.Equal("Bye", File.ReadAllText(output));
+        raw = File.ReadAllText(json);
+        Assert.Contains("\"formatVersion\": 4", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"putbackExcluded\"", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"excluded\"", raw, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PutbackExcluded_string_or_number_is_a_json_error()
     {
         using var dir = Temp();
         var text = Path.Combine(dir, "in.txt");
         File.WriteAllText(text, "Hello");
         var json = Path.Combine(dir, "cat.json");
         var output = Path.Combine(dir, "out.txt");
-        foreach (var excluded in new[] { "\"yes\"", "1" })
+        foreach (var putbackExcluded in new[] { "\"yes\"", "1" })
         {
             var body = $$"""
-            {"formatVersion":5,"pattern":"(Hello)","encoding":"utf-8","entries":[{"source":["Hello"],"replacements":[["Bye"]],"excluded":{{excluded}}}]}
+            {"formatVersion":5,"pattern":"(Hello)","encoding":"utf-8","entries":[{"source":["Hello"],"replacements":[["Bye"]],"putbackExcluded":{{putbackExcluded}}}]}
             """;
             File.WriteAllText(json, body);
             var failed = Run("putback", "-o", output, json, text);
@@ -1316,7 +1418,7 @@ public class ExcerptStringPutbackTests
         }
 
         File.WriteAllText(json, """
-        {"formatVersion":5,"pattern":"(Hello)","encoding":"utf-8","entries":[{"source":["Hello"],"excluded":"yes"}]}
+        {"formatVersion":5,"pattern":"(Hello)","encoding":"utf-8","entries":[{"source":["Hello"],"putbackExcluded":"yes"}]}
         """);
         var english = Run("putback", "-language", "en", "-o", output, json, text);
         Assert.Equal(1, english.Code);
@@ -1331,7 +1433,7 @@ public class ExcerptStringPutbackTests
     }
 
     [Fact]
-    public void Excerpt_does_not_carry_excluded()
+    public void Excerpt_does_not_carry_putbackExcluded()
     {
         using var dir = Temp();
         var text = Path.Combine(dir, "in.txt");
@@ -1346,7 +1448,7 @@ public class ExcerptStringPutbackTests
             {
               "source": ["OLD"],
               "replacements": [["KEEP"]],
-              "excluded": true,
+              "putbackExcluded": true,
               "status": "exact",
               "matchedBy": "key"
             }
@@ -1356,13 +1458,13 @@ public class ExcerptStringPutbackTests
         Assert.Equal(0, Run("excerpt", "-encoding", "utf-8", "-pattern", "(Hello)", "-o", json, text).Code);
         var raw = File.ReadAllText(json);
         Assert.Contains("\"formatVersion\": 5", raw, StringComparison.Ordinal);
-        Assert.Contains("\"excluded\": false", raw, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"excluded\": true", raw, StringComparison.Ordinal);
+        Assert.Contains("\"putbackExcluded\": false", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"putbackExcluded\": true", raw, StringComparison.Ordinal);
         Assert.DoesNotContain("KEEP", raw, StringComparison.Ordinal);
         var catalog = CatalogJson.Parse(raw);
         Assert.Equal(5, catalog.FormatVersion);
         var entry = Assert.Single(catalog.Entries);
-        Assert.False(entry.Excluded);
+        Assert.False(entry.PutbackExcluded);
         Assert.Equal(new[] { "Hello" }, entry.Source);
         Assert.Equal("", entry.Status);
         Assert.Equal("", entry.MatchedBy);

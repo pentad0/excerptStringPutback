@@ -69,7 +69,7 @@ internal sealed class Messages
         JsonUtf8 = "The JSON is not valid UTF-8.",
         JsonShape = "The JSON format is invalid.",
         FormatVersion = "formatVersion is not 4 or 5.",
-        ExcludedVersion = "A catalog that uses excluded must be formatVersion 5.",
+        PutbackExcludedVersion = "A catalog that uses putbackExcluded must be formatVersion 5.",
         InvalidLineEnding = "lineEnding must be LF, CRLF, or CR.",
         SourceNameMissing = "Warning: A catalog source name is missing from the current pattern.",
         UsedInvalid = "used is invalid.",
@@ -131,7 +131,7 @@ internal sealed class Messages
         JsonUtf8 = "JSON を UTF-8 として読めません。",
         JsonShape = "JSON の形式が違います。",
         FormatVersion = "formatVersion が 4 または 5 ではありません。",
-        ExcludedVersion = "excluded を使うカタログは formatVersion 5 です。",
+        PutbackExcludedVersion = "putbackExcluded を使うカタログは formatVersion 5 です。",
         InvalidLineEnding = "lineEnding は LF、CRLF、CR のいずれかです。",
         SourceNameMissing = "警告: カタログの sourceNames に、今のパターンに無い名前があります。",
         UsedInvalid = "used が不正です。",
@@ -224,7 +224,7 @@ internal sealed class Messages
 
     public required string FormatVersion { get; init; }
 
-    public required string ExcludedVersion { get; init; }
+    public required string PutbackExcludedVersion { get; init; }
 
     public required string InvalidLineEnding { get; init; }
 
