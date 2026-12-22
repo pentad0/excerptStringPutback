@@ -34,19 +34,21 @@ public class ExcerptStringPutbackTests
         Assert.Equal(new[] { 5 }, entry.ByteLength);
         Assert.Equal("", entry.Status);
         Assert.Equal("", entry.MatchedBy);
+        Assert.False(entry.Excluded);
         Assert.Equal(new[] { "changed" }, catalog.ReplacementNames);
         Assert.Equal(0, catalog.Used);
         Assert.Equal("1", catalog.FileVersion.Json);
         Assert.Equal("\"\"", catalog.Note.Json);
         Assert.Equal("excerptStringPutback", catalog.Program);
         Assert.Equal("1.4.0", catalog.ToolVersion);
-        Assert.Equal(4, catalog.FormatVersion);
+        Assert.Equal(5, catalog.FormatVersion);
         Assert.Equal("LF", catalog.LineEnding);
         Assert.Equal(ToolInfo.Methods, catalog.Methods);
         var raw = File.ReadAllText(json);
         Assert.StartsWith("{\n  \"program\": \"excerptStringPutback\"", raw, StringComparison.Ordinal);
         Assert.Contains("  \"fileVersion\": 1,\n  \"note\": \"\",\n", raw, StringComparison.Ordinal);
         Assert.Contains("  \"bom\": false,\n  \"lineEnding\": \"LF\",\n", raw, StringComparison.Ordinal);
+        Assert.Contains("      \"excluded\": false,\n", raw, StringComparison.Ordinal);
         Assert.DoesNotContain("\\u003c", raw, StringComparison.Ordinal);
     }
 
@@ -1013,7 +1015,8 @@ public class ExcerptStringPutbackTests
         var statusAt = raw.IndexOf("\"status\"", StringComparison.Ordinal);
         Assert.True(lengthAt >= 0 && lengthAt < excludedAt && excludedAt < statusAt);
         Assert.True(statusAt < raw.LastIndexOf("\"matchedBy\"", StringComparison.Ordinal));
-        Assert.Equal(1, raw.Split("\"excluded\"").Length - 1);
+        Assert.Contains("\"excluded\": false", raw, StringComparison.Ordinal);
+        Assert.Equal(2, raw.Split("\"excluded\"").Length - 1);
         var catalog = CatalogJson.Parse(raw);
         Assert.Equal(5, catalog.FormatVersion);
         Assert.True(catalog.Entries[0].Excluded);
@@ -1255,7 +1258,8 @@ public class ExcerptStringPutbackTests
             Assert.Equal("Bye", File.ReadAllText(output));
             var raw = File.ReadAllText(json);
             Assert.Contains("\"formatVersion\": 5", raw, StringComparison.Ordinal);
-            Assert.DoesNotContain("\"excluded\"", raw, StringComparison.Ordinal);
+            Assert.Contains("\"excluded\": false", raw, StringComparison.Ordinal);
+            Assert.DoesNotContain("\"excluded\": true", raw, StringComparison.Ordinal);
             Assert.False(CatalogJson.Parse(raw).Entries[0].Excluded);
         }
     }
@@ -1351,10 +1355,12 @@ public class ExcerptStringPutbackTests
         """);
         Assert.Equal(0, Run("excerpt", "-encoding", "utf-8", "-pattern", "(Hello)", "-o", json, text).Code);
         var raw = File.ReadAllText(json);
-        Assert.DoesNotContain("\"excluded\"", raw, StringComparison.Ordinal);
+        Assert.Contains("\"formatVersion\": 5", raw, StringComparison.Ordinal);
+        Assert.Contains("\"excluded\": false", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"excluded\": true", raw, StringComparison.Ordinal);
         Assert.DoesNotContain("KEEP", raw, StringComparison.Ordinal);
         var catalog = CatalogJson.Parse(raw);
-        Assert.Equal(4, catalog.FormatVersion);
+        Assert.Equal(5, catalog.FormatVersion);
         var entry = Assert.Single(catalog.Entries);
         Assert.False(entry.Excluded);
         Assert.Equal(new[] { "Hello" }, entry.Source);

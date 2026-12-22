@@ -233,7 +233,9 @@ internal static class CatalogJson
 
     public static string ToJson(Catalog catalog)
     {
-        if (catalog.Entries.Exists(static entry => entry.Excluded))
+        var writeExcluded = catalog.FormatVersion == ToolInfo.ExcludedFormatVersion
+            || catalog.Entries.Exists(static entry => entry.Excluded);
+        if (writeExcluded)
         {
             catalog.FormatVersion = ToolInfo.ExcludedFormatVersion;
         }
@@ -263,7 +265,7 @@ internal static class CatalogJson
             builder.Append("[\n");
             for (var i = 0; i < catalog.Entries.Count; i++)
             {
-                WriteEntry(builder, catalog.Entries[i]);
+                WriteEntry(builder, catalog.Entries[i], writeExcluded);
                 if (i + 1 < catalog.Entries.Count)
                 {
                     builder.Append(',');
@@ -289,7 +291,7 @@ internal static class CatalogJson
         return builder.ToString();
     }
 
-    private static void WriteEntry(StringBuilder builder, Entry entry)
+    private static void WriteEntry(StringBuilder builder, Entry entry, bool writeExcluded)
     {
         builder.Append("    {\n");
         StringsProp(builder, 3, "key", entry.Key);
@@ -299,9 +301,9 @@ internal static class CatalogJson
         RowsProp(builder, 3, "replacements", entry.Replacements);
         IntsProp(builder, 3, "sourceByteStart", entry.ByteStart);
         IntsProp(builder, 3, "sourceByteLength", entry.ByteLength);
-        if (entry.Excluded)
+        if (writeExcluded)
         {
-            BoolProp(builder, 3, "excluded", true);
+            BoolProp(builder, 3, "excluded", entry.Excluded);
         }
 
         StringProp(builder, 3, "status", entry.Status);

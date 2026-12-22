@@ -13,7 +13,7 @@ internal static class Engine
         var catalog = new Catalog
         {
             Program = ToolInfo.ProgramName,
-            FormatVersion = ToolInfo.FormatVersion,
+            FormatVersion = ToolInfo.ExcludedFormatVersion,
             ToolVersion = ToolInfo.Version,
             FileVersion = new RawJson { Json = "1" },
             Note = new RawJson(),

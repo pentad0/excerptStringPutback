@@ -128,7 +128,7 @@ pattern: (?m)^(?Key<id>\d+)\t(?Source<title>[^\t]*)\t(?Source<body>.*)
 
 現在のツールは **1.4.0** です。`excerptStringPutback version` でも確認できます。書き出した JSON の `program` には、そのファイルを作成したプログラムの名前が入ります。このツールが作成したときは `excerptStringPutback` です。`toolVersion` には、そのファイルを抽出したツールのバージョンが入ります。`fileVersion` は、利用者がこの JSON ファイル自身の版を自由に書く目印です。`note` は、利用者が JSON の値を自由に書く欄です。どちらも中身は読みません。ツールは `program` も `toolVersion` も `fileVersion` も `note` も、最新かどうかや書き戻しの判定に使いません。`program` や `toolVersion` や `fileVersion` や `note` が無いファイルも読みます。
 
-抽出が書く `formatVersion` は **4** です。項目に `excluded` は書きません。`excluded` というキーがあるカタログは形式 **5** です。このツールが `excluded` が `true` の項目を含む JSON を書くときは、`formatVersion` を 5 にします。形式 4 と形式 5 を読みます。形式 4 には `excluded` が無く、全項目を書き戻します。書き戻しのあと形式 4 のままです。形式 4 の項目に `excluded` があると、値が `false` や null でもエラーです。形式 5 は、`excluded` が `true` の項目を書き戻し対象外にします。キーが無い形式 5 も読み、書き戻しのあと形式 5 のままです。それ以外の `formatVersion` は読みません。フィールドが無い場合は 0 として扱い、エラーです。
+抽出が書く `formatVersion` は **5** です。各項目に `"excluded": false` を書きます。このキーは省きません。`excluded` というキーがあるカタログは形式 **5** です。`false` は書き戻します。`true` は書き戻し対象外です。形式 5 を書き戻すときも、各項目に `true` か `false` を書きます。無いキーと null は `false` として書きます。形式 4 と形式 5 を読みます。形式 4 には `excluded` が無く、全項目を書き戻します。書き戻しのあと形式 4 のままで、このキーは足しません。形式 4 の項目に `excluded` があると、値が `false` や null でもエラーです。キーが無い形式 5 も読みます。それ以外の `formatVersion` は読みません。フィールドが無い場合は 0 として扱い、エラーです。項目が 0 件の抽出も形式 5 です。
 
 | formatVersion | ツール | 内容 |
 | --- | --- | --- |
@@ -136,16 +136,16 @@ pattern: (?m)^(?Key<id>\d+)\t(?Source<title>[^\t]*)\t(?Source<body>.*)
 | 2 | 1.1.0 | `(?Key<名前>...)` と `(?Source<名前>...)`。1マッチ1項目のまま `source` と `replacements` を配列にする。番号は `replacementNames` と `replacements` の 0 始まりのインデックス。0 未満は無効。このツールは読まない |
 | 3 | 1.2.0 | `sourceByteStart` と `sourceByteLength`。方式名は `sourceByte`。`previousSource` は無い。書き戻しが更新するのは `used`、`methods`、`status`、`matchedBy`。実行順の先頭は `sourceByte`。このツールは読まない |
 | 4 | 1.3.0 | `bom` の次に `lineEnding`。値は `LF`、`CRLF`、`CR`。`encoding` は `UTF-8`、`UTF-16LE`、`UTF-16BE`。抽出時にファイルの改行コードを1つ決める。書き戻しでは変えない。`excluded` は無い。このツールは読み、全項目を書き戻し、`formatVersion` は 4 のまま残す |
-| 5 | 1.4.0 | 項目の `excluded`。`true` は書き戻し対象外。このキーがあるカタログは形式 5。無い、null、`false` は対象。抽出は形式 4 を書き、`excluded` は書かない。`excluded` が `true` の項目を書くときは形式 5 を書く |
+| 5 | 1.4.0 | 項目の `excluded`。抽出は各項目に `false` を書き、このキーは省かない。`false` は書き戻す。`true` は書き戻し対象外。このキーがあるカタログは形式 5。形式 5 の書き戻しも `true` と `false` を省かず書く |
 
 JSON の形や、フィールドの意味、配列の並び、番号の数え方を変えるときは、必ず `formatVersion` を 1 増やしてからその形を書き出します。合わせてツールのバージョン番号も上げ、上の表に両方を残します。`formatVersion` を据え置いたまま、既存のファイルの意味が変わる変更をしてはなりません。形式 4 に `excluded` は足しません。無いときの意味は、これまでどおり全項目を書き戻すことです。
 
-次の例は、抽出した形式 4 です。`excluded` はありません。
+次の例は形式 5 です。各項目に `excluded` があります。
 
 ```json
 {
   "program": "excerptStringPutback",
-  "formatVersion": 4,
+  "formatVersion": 5,
   "toolVersion": "1.4.0",
   "fileVersion": 1,
   "note": "",
@@ -192,6 +192,7 @@ JSON の形や、フィールドの意味、配列の並び、番号の数え方
       "sourceByteLength": [
         5
       ],
+      "excluded": false,
       "status": "exact",
       "matchedBy": "sourceByte"
     },
@@ -219,6 +220,7 @@ JSON の形や、フィールドの意味、配列の並び、番号の数え方
       "sourceByteLength": [
         3
       ],
+      "excluded": false,
       "status": "unmatched",
       "matchedBy": ""
     }
@@ -240,7 +242,7 @@ JSON の形や、フィールドの意味、配列の並び、番号の数え方
 | フィールド | 意味 |
 | --- | --- |
 | `program` | この JSON を作成したプログラムの名前。JSON の最初のフィールド。抽出直後は `excerptStringPutback`。書き戻しでは変えない。空でも受け取る。判定には使わない |
-| `formatVersion` | JSON の形式番号。読むのは 4 と 5。抽出が書くのは 4。`excluded` が `true` の項目を書くときは 5。それ以外はエラー |
+| `formatVersion` | JSON の形式番号。読むのは 4 と 5。抽出が書くのは 5。`excluded` のキーがある書き出しも 5。それ以外はエラー |
 | `toolVersion` | この JSON を抽出したツールのバージョン。書き戻しでは変えない。形式の判定には使わない |
 | `fileVersion` | この JSON ファイルの版。利用者が自由に書く JSON の値で、どのファイルが新しいかの目印にする。抽出直後は `1`。このツールは中身を読まない。テキストへは書き込まない。入力に書いてあった値は、書き戻した JSON にこのツールの字下げで残す。欄が無いときは `1` を書く |
 | `note` | 利用者が自由に書く欄。JSON の値なら何でもよい。抽出直後は `""`。このツールは中身を読まない。テキストへは書き込まない。入力に書いてあった値は、書き戻した JSON にこのツールの字下げで残す。欄が無いときは空文字を書く |
@@ -269,7 +271,7 @@ JSON の形や、フィールドの意味、配列の並び、番号の数え方
 | `replacements` | 変更後文字列。外側が番号、内側が `source` と同じ位置。0番が先頭。抽出直後は、その項目の `source` を1行だけ入れた配列 |
 | `sourceByteStart` | 各原文のファイル先頭からのバイト位置。参加しなかった位置は `-1`。抽出時の位置のまま書き戻しでは変えない |
 | `sourceByteLength` | そのバイト長。参加しなかった位置は `0`。書き戻しでは変えない |
-| `excluded` | 形式 5 の項目だけが持つ。`true` のとき、その項目は書き戻し対象外。無いとき、null、`false` は対象。文字列や数値など真偽値でない値は JSON の形式エラー。形式 4 にこのキーがあると、値にかかわらずエラー。書くのは `true` のときだけで、`sourceByteLength` の次、`status` の前。抽出直後は無い |
+| `excluded` | 形式 5 の項目が持つ真偽値。`false` は書き戻す。`true` は書き戻し対象外。無いときと null は `false`。文字列や数値など真偽値でない値は JSON の形式エラー。形式 4 にこのキーがあると、値にかかわらずエラー。抽出は各項目に `false` を書き、省かない。形式 5 の書き戻しも `true` と `false` を省かない。`sourceByteLength` の次、`status` の前 |
 | `status` | `exact`、`revised`、`unmatched`、または抽出直後の `""`。`exact` は、書き戻した枠の文字列がカタログの `source` と同じ。`revised` は、その枠の文字列が `source` と違う。書き込む変更後文字列では分けない。項目の後ろから2番目 |
 | `matchedBy` | その回の書き戻しで使った方式名。書いていなければ `""`。項目の最後のフィールド |
 
@@ -294,7 +296,7 @@ JSON の形や、フィールドの意味、配列の並び、番号の数え方
 
 ## 4. 書き出し
 
-`excerpt` はテキストファイルと正規表現から、新しい JSON を作ります。既存の JSON に入っている変更後文字列は引き継ぎません。項目の `excluded` も引き継がず、書き出す項目にはこのキーを置きません。変更後文字列を残したまま更新するのは `putback` だけです。
+`excerpt` はテキストファイルと正規表現から、新しい JSON を作ります。既存の JSON に入っている変更後文字列も、項目の `excluded` も引き継ぎません。書き出す各項目の `excluded` は `false` です。このキーは省きません。`formatVersion` は 5 です。変更後文字列を残したまま更新するのは `putback` だけです。
 
 手順は次のとおりです。
 
@@ -302,7 +304,7 @@ JSON の形や、フィールドの意味、配列の並び、番号の数え方
 2. `pattern` をコンパイルし、名前と原文のキャプチャを決める。
 3. ファイルの前から順に、重ならない一致を取る。
 4. 各一致から `key`、`before`、`source`、`after`、`sourceByteStart`、`sourceByteLength` を作る。
-5. `formatVersion` は 4、`program` は `excerptStringPutback`、`toolVersion` は実行中のツールのバージョン、`fileVersion` は `1`、`note` は空文字、`lineEnding` は第1節の規則で決める。各項目の `replacements` は `source` を1行だけ入れた配列、`replacementNames` は `["changed"]`、`status` と `matchedBy` は空文字、`excluded` は書かず、`used` は 0 にする。`sourceNames` はパターンの原文名、原文グループが無いときは `[""]` にする。
+5. `formatVersion` は 5、`program` は `excerptStringPutback`、`toolVersion` は実行中のツールのバージョン、`fileVersion` は `1`、`note` は空文字、`lineEnding` は第1節の規則で決める。各項目の `replacements` は `source` を1行だけ入れた配列、`replacementNames` は `["changed"]`、`status` と `matchedBy` は空文字、`excluded` は `false`、`used` は 0 にする。`sourceNames` はパターンの原文名、原文グループが無いときは `[""]` にする。
 6. `methods` は、コマンドで無効にしていない方式を実行順で入れる。
 
 `changed` は、0番の変更後文字列の表示名です。中身は原文の複製で、人が書き換えてから書き戻します。`replacementNames` は対応づけには使いません。原文が空の位置は、変更後文字列も空になります。空の変更後文字列も書き戻し、その位置を空にします。
@@ -367,7 +369,7 @@ JSON の形や、フィールドの意味、配列の並び、番号の数え方
 
 `-source` のときは、番号の行の代わりに各項目の `source` を差し込みます。空文字も含めます。`sourceByteStart` が `-1` の位置は残します。`source` が一致の位置より短いときは、書いてある位置だけを書きます。長い分は書きません。NFC にはせず、原文のまま符号化します。`replacements` は残します。`used` は `"source"` にします。
 
-書き戻しで更新するのは、先頭の `used` と `methods`、`excluded` が `true` でない項目の `status` と `matchedBy` だけです。`-source` のときは `used` を `"source"` にします。`methods` は実行順へ並べ替えます。`-disable` で外した方式は消しません。`toolVersion`、`bom`、`lineEnding`、`file`、`sourceNames`、`key`、`before`、`source`、`after`、`sourceByteStart`、`sourceByteLength` は変えません。`encoding` は種類を変えず、表記だけ揃えます。`program`、`fileVersion`、`note`、`pattern`、`keyNames`、`replacementNames`、`replacements` も変えません。`excluded` が `true` の項目は、そのキーを `true` のまま残します。無い、null、`false` の項目には、このキーを書きません。
+書き戻しで更新するのは、先頭の `used` と `methods`、`excluded` が `true` でない項目の `status` と `matchedBy` だけです。`-source` のときは `used` を `"source"` にします。`methods` は実行順へ並べ替えます。`-disable` で外した方式は消しません。`toolVersion`、`bom`、`lineEnding`、`file`、`sourceNames`、`key`、`before`、`source`、`after`、`sourceByteStart`、`sourceByteLength` は変えません。`encoding` は種類を変えず、表記だけ揃えます。`program`、`fileVersion`、`note`、`pattern`、`keyNames`、`replacementNames`、`replacements` も変えません。形式 5 では、各項目の `excluded` を `true` または `false` のまま書きます。省きません。無いキーと null は `false` として書きます。形式 4 にはこのキーを足しません。
 
 書き込んだ項目は次のようにします。
 
