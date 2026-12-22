@@ -20,6 +20,8 @@ internal sealed class Entry
 
     public List<int> ByteLength { get; set; } = new();
 
+    public bool Excluded { get; set; }
+
     public string Status { get; set; } = "";
 
     public string MatchedBy { get; set; } = "";
@@ -89,9 +91,11 @@ internal static class ToolInfo
 {
     public const string ProgramName = "excerptStringPutback";
 
-    public const string Version = "1.3.0";
+    public const string Version = "1.4.0";
 
     public const int FormatVersion = 4;
+
+    public const int ExcludedFormatVersion = 5;
 
     public static readonly string[] Methods = ["sourceByte", "key", "exact", "context", "align", "revised"];
 
@@ -192,7 +196,7 @@ internal static class CatalogJson
             if (!root.TryGetProperty("formatVersion", out var versionElement) ||
                 versionElement.ValueKind != JsonValueKind.Number ||
                 !versionElement.TryGetInt32(out var version) ||
-                version != ToolInfo.FormatVersion)
+                version is not (ToolInfo.FormatVersion or ToolInfo.ExcludedFormatVersion))
             {
                 throw new ToolException(Text.Current.FormatVersion);
             }
@@ -216,7 +220,7 @@ internal static class CatalogJson
                 Methods = root.TryGetProperty("methods", out var methods)
                     ? ToolInfo.Order(RequiredStrings(methods, "methods"))
                     : ToolInfo.Methods.ToList(),
-                Entries = ReadEntries(root),
+                Entries = ReadEntries(root, version),
             };
             return catalog;
         }
@@ -229,6 +233,13 @@ internal static class CatalogJson
 
     public static string ToJson(Catalog catalog)
     {
+        var writeExcluded = catalog.FormatVersion == ToolInfo.ExcludedFormatVersion
+            || catalog.Entries.Exists(static entry => entry.Excluded);
+        if (writeExcluded)
+        {
+            catalog.FormatVersion = ToolInfo.ExcludedFormatVersion;
+        }
+
         var builder = new StringBuilder();
         builder.Append("{\n");
         StringProp(builder, 1, "program", catalog.Program);
@@ -254,7 +265,7 @@ internal static class CatalogJson
             builder.Append("[\n");
             for (var i = 0; i < catalog.Entries.Count; i++)
             {
-                WriteEntry(builder, catalog.Entries[i]);
+                WriteEntry(builder, catalog.Entries[i], writeExcluded);
                 if (i + 1 < catalog.Entries.Count)
                 {
                     builder.Append(',');
@@ -280,7 +291,7 @@ internal static class CatalogJson
         return builder.ToString();
     }
 
-    private static void WriteEntry(StringBuilder builder, Entry entry)
+    private static void WriteEntry(StringBuilder builder, Entry entry, bool writeExcluded)
     {
         builder.Append("    {\n");
         StringsProp(builder, 3, "key", entry.Key);
@@ -290,12 +301,17 @@ internal static class CatalogJson
         RowsProp(builder, 3, "replacements", entry.Replacements);
         IntsProp(builder, 3, "sourceByteStart", entry.ByteStart);
         IntsProp(builder, 3, "sourceByteLength", entry.ByteLength);
+        if (writeExcluded)
+        {
+            BoolProp(builder, 3, "excluded", entry.Excluded);
+        }
+
         StringProp(builder, 3, "status", entry.Status);
         StringProp(builder, 3, "matchedBy", entry.MatchedBy, last: true);
         builder.Append("    }");
     }
 
-    private static List<Entry> ReadEntries(JsonElement root)
+    private static List<Entry> ReadEntries(JsonElement root, int version)
     {
         if (!root.TryGetProperty("entries", out var entries) || entries.ValueKind != JsonValueKind.Array)
         {
@@ -319,6 +335,7 @@ internal static class CatalogJson
                 Replacements = OptionalRows(item, "replacements"),
                 ByteStart = OptionalInts(item, "sourceByteStart", -1),
                 ByteLength = OptionalInts(item, "sourceByteLength", 0),
+                Excluded = ReadExcluded(item, version),
                 Status = OptionalString(item, "status"),
                 MatchedBy = OptionalString(item, "matchedBy"),
             });
@@ -361,6 +378,21 @@ internal static class CatalogJson
         }
 
         return TextCodec.Canonical(value);
+    }
+
+    private static bool ReadExcluded(JsonElement item, int version)
+    {
+        if (!item.TryGetProperty("excluded", out _))
+        {
+            return false;
+        }
+
+        if (version != ToolInfo.ExcludedFormatVersion)
+        {
+            throw new ToolException(Text.Current.ExcludedVersion);
+        }
+
+        return OptionalBool(item, "excluded");
     }
 
     private static bool OptionalBool(JsonElement root, string name)
