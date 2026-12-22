@@ -148,7 +148,7 @@ public static class Cli
         var output = Engine.Write(catalog, textPath, number, disabled, stderr, writeSource);
         TextCodec.WriteBytes(textOut, output);
         CatalogJson.Write(jsonOut, catalog);
-        var open = catalog.Entries.Where(entry => !entry.Excluded).ToList();
+        var open = catalog.Entries.Where(entry => !entry.PutbackExcluded).ToList();
         var unmatched = open.Count(entry => entry.Status == "unmatched");
         stderr.WriteLine(unmatched == 0
             ? text.Format(text.Wrote, open.Count)
